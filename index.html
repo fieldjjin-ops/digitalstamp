@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>디지털 스탬프 투어</title>
+    
+    <!-- Tailwind CSS (스타일링용) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Canvas Confetti (축하 폭죽 효과용) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- Google Fonts (깔끔한 폰트 적용) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <!-- Tailwind 커스텀 설정 -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                    },
+                    colors: {
+                        main: '#4F46E5', // 인디고 계열 메인 컬러
+                        point: '#F59E0B', // 앰버 계열 포인트 컬러
+                        stampRed: '#EF4444',
+                        stampBlue: '#3B82F6',
+                        stampGreen: '#10B981',
+                        stampPurple: '#8B5CF6',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 터치 시 더블 탭 확대 방지 (모바일 최적화) */
+        * {
+            touch-action: manipulation;
+        }
+
+        /* 스탬프 찍힐 때의 역동적인 애니메이션 */
+        @keyframes stamp-drop {
+            0% {
+                transform: scale(2.5) rotate(0deg);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(0.8) rotate(calc(var(--rot) * 0.5));
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1) rotate(var(--rot));
+                opacity: 0.85; /* 잉크 느낌을 위해 살짝 투명하게 */
+            }
+        }
+
+        .stamp-animated {
+            animation: stamp-drop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 실제 잉크 도장 느낌의 테두리 디자인 */
+        .stamp-ink-border {
+            border-style: double;
+            border-width: 8px;
+        }
+
+        /* 입력창 포커스 시 배경 투명 유지 */
+        input:focus {
+            outline: none;
+            box-shadow: none;
+        }
+
+        /* 인트로 화면 부드러운 전환을 위한 클래스 */
+        .fade-out {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease-out, visibility 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 transition-colors duration-300 min-h-screen">
+
+    <!-- 인트로 화면 (학번/이름 입력) -->
+    <div id="intro-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
+        <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-8 w-full max-w-sm text-center">
+            <h1 class="text-3xl font-black text-main dark:text-indigo-400 mb-2">🎫 스탬프 투어</h1>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-8">축제 부스를 방문하고 스탬프를 모아보세요!</p>
+            
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <input type="text" id="student-id" placeholder="학번 (예: 10101)" required pattern="\d+"
+                        class="w-full px-4 py-3 rounded-xl bg-gray-100 dark:bg-gray-700 border-2 border-transparent focus:border-main dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-gray-800 transition-colors text-center text-lg font-bold">
+                </div>
+                <div>
+                    <input type="text" id="student-name" placeholder="이름 (예: 홍길동)" required
+                        class="w-full px-4 py-3 rounded-xl bg-gray-100 dark:bg-gray-700 border-2 border-transparent focus:border-main dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-gray-800 transition-colors text-center text-lg font-bold">
+                </div>
+                <button type="submit" class="w-full py-3 mt-4 bg-main hover:bg-indigo-700 text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all active:scale-95">
+                    시작하기
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 메인 스탬프 투어 앱 영역 -->
+    <div id="app-container" class="max-w-2xl mx-auto px-4 py-8 hidden">
+        <!-- 헤더 영역 -->
+        <header class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl font-black text-main dark:text-indigo-400">
+                    🎫 스탬프 투어
+                </h1>
+                <p id="user-info-display" class="text-sm font-bold text-gray-500 dark:text-gray-400 mt-1">
+                    <!-- 자바스크립트에서 "10101 홍길동 님의 스탬프판" 형태로 채워집니다. -->
+                </p>
+            </div>
+            <div class="flex gap-2 items-start">
+
+        <!-- 스탬프 그리드 (3열 2행) -->
+        <div id="stamp-grid" class="grid grid-cols-3 gap-x-4 gap-y-8 sm:gap-6">
+            <!-- 자바스크립트로 스탬프 칸들이 동적으로 생성됩니다. -->
+        </div>
+
+    </div>
+
+    <!-- 기능 스크립트 -->
+    <script>
+        // ==========================================
+        // 1. 상태 및 상수 정의
+        // ==========================================
+        const TOTAL_STAMPS = 6;
+        const STAMP_COLORS = [
+            { text: 'text-stampRed', border: 'border-stampRed' },
+            { text: 'text-stampBlue', border: 'border-stampBlue' },
+            { text: 'text-stampGreen', border: 'border-stampGreen' },
+            { text: 'text-stampPurple', border: 'border-stampPurple' }
+        ];
+
+        // 앱 데이터 상태
+        let state = {
+            userInfo: { id: '', name: '' }, // 사용자 정보 (학번, 이름)
+            stamps: Array(TOTAL_STAMPS).fill(false), // 도장 찍힘 여부 (true/false)
+            boothNames: Array(TOTAL_STAMPS).fill(""), // 입력된 부스 이름들
+            stampData: Array(TOTAL_STAMPS).fill(null) // 찍힌 도장의 색상과 회전값 정보
+        };
+
+
+        // ==========================================
+        // 2. 초기화 및 로컬 스토리지 관리
+        // ==========================================
+        function init() {
+            // 로컬 스토리지에서 데이터 불러오기
+            const savedState = localStorage.getItem('digitalStampTourData');
+            if (savedState) {
+                state = JSON.parse(savedState);
+            }
+            
+            // 다크모드 초기화
+            initTheme();
+
+            // 사용자 정보가 있으면 바로 앱 화면으로, 없으면 인트로 화면 유지
+            if (state.userInfo && state.userInfo.id && state.userInfo.name) {
+                showApp();
+            } else {
+                // 구버전 데이터 호환성을 위해 userInfo 객체가 없을 수 있으므로 초기화
+                if(!state.userInfo) state.userInfo = { id: '', name: '' };
+                document.getElementById('intro-screen').classList.remove('hidden');
+                document.getElementById('app-container').classList.add('hidden');
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('digitalStampTourData', JSON.stringify(state));
+        }
+
+        // ==========================================
+        // 로그인 (인트로) 처리 로직
+        // ==========================================
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const studentId = document.getElementById('student-id').value.trim();
+            const studentName = document.getElementById('student-name').value.trim();
+
+            if (studentId && studentName) {
+                state.userInfo = { id: studentId, name: studentName };
+                saveData();
+                showApp();
+            }
+        });
+
+        function showApp() {
+            // 인트로 화면 숨기기 (페이드아웃)
+            const introScreen = document.getElementById('intro-screen');
+            introScreen.classList.add('fade-out');
+            
+            setTimeout(() => {
+                introScreen.classList.add('hidden');
+                
+                // 앱 화면 보이기
+                const appContainer = document.getElementById('app-container');
+                appContainer.classList.remove('hidden');
+                
+                // 사용자 정보 표시
+                document.getElementById('user-info-display').innerText = `${state.userInfo.id} ${state.userInfo.name} 님의 스탬프판`;
+                
+                // UI 렌더링
+                renderGrid();
+                updateProgress();
+            }, 300); // fade-out 시간과 맞춤
+        }
+
+        // ==========================================
+        // 3. UI 렌더링
+        // ==========================================
+        function renderGrid() {
+            const grid = document.getElementById('stamp-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < TOTAL_STAMPS; i++) {
+                // 스탬프 아이템 컨테이너
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'flex flex-col items-center gap-3';
+
+                // 스탬프 영역 (클릭 가능)
+                const stampArea = document.createElement('div');
+                stampArea.className = 'w-full aspect-square max-w-[100px] relative cursor-pointer group';
+                stampArea.onclick = () => toggleStamp(i);
+
+                // 빈 도장 상태 UI
+                const emptyState = document.createElement('div');
+                emptyState.className = `absolute inset-0 border-4 border-dashed rounded-full flex flex-col items-center justify-center transition-all duration-300
+                    ${state.stamps[i] ? 'opacity-0 scale-50' : 'opacity-100 scale-100 border-gray-300 dark:border-gray-600 group-hover:border-main dark:group-hover:border-indigo-400'}`;
+                emptyState.innerHTML = `<span class="text-xs font-bold text-gray-300 dark:text-gray-600 group-hover:text-main dark:group-hover:text-indigo-400">미방문</span>`;
+
+                // 찍힌 도장 상태 UI
+                const filledState = document.createElement('div');
+                if (state.stamps[i] && state.stampData[i]) {
+                    const data = state.stampData[i];
+                    filledState.className = `absolute inset-0 rounded-full flex flex-col items-center justify-center stamp-ink-border bg-transparent stamp-animated ${data.color.border} ${data.color.text}`;
+                    filledState.style.setProperty('--rot', `${data.rotation}deg`);
+                    filledState.innerHTML = `
+                        <span class="font-black text-sm tracking-widest leading-none">인증</span>
+                        <span class="font-black text-sm tracking-widest leading-none mt-1">완료</span>
+                    `;
+                } else {
+                    filledState.className = 'hidden';
+                }
+
+                stampArea.appendChild(emptyState);
+                stampArea.appendChild(filledState);
+
+                // 부스 이름 입력창
+                const inputArea = document.createElement('input');
+                inputArea.type = 'text';
+                inputArea.placeholder = '부스명 입력';
+                inputArea.value = state.boothNames[i];
+                inputArea.className = `w-full text-center bg-transparent border-b-2 font-bold text-sm py-1 transition-colors
+                    ${state.stamps[i] ? 'border-main dark:border-indigo-400 text-main dark:text-indigo-400' : 'border-gray-200 dark:border-gray-700 focus:border-point'}`;
+                inputArea.oninput = (e) => updateBoothName(i, e.target.value);
+                // 모바일에서 입력 완료시 키보드 닫기
+                inputArea.onkeydown = (e) => { if(e.key === 'Enter') inputArea.blur(); };
+
+                itemDiv.appendChild(stampArea);
+                itemDiv.appendChild(inputArea);
+                grid.appendChild(itemDiv);
+            }
+        }
+
+
+        // ==========================================
+        // 4. 이벤트 핸들러 및 동작 로직
+        // ==========================================
+        
+        // 스탬프 찍기 / 취소하기
+        function toggleStamp(index) {
+            if (state.stamps[index]) {
+                // 이미 찍혀 있으면 -> 취소
+                state.stamps[index] = false;
+                state.stampData[index] = null;
+            } else {
+                // 안 찍혀 있으면 -> 찍기
+                state.stamps[index] = true;
+                
+                // 랜덤 색상 및 회전 각도(-15도 ~ 15도) 생성
+                const randomColor = STAMP_COLORS[Math.floor(Math.random() * STAMP_COLORS.length)];
+                const randomRotation = Math.floor(Math.random() * 31) - 15;
+                
+                state.stampData[index] = {
+                    color: randomColor,
+                    rotation: randomRotation
+                };
+
+                // 모바일 기기용 진동 피드백 (도장 '쾅' 느낌)
+                if (navigator.vibrate) {
+                    navigator.vibrate([50, 50, 50]);
+                }
+            }
+
+            saveData();
+            renderGrid();
+            updateProgress();
+        }
+
+        // 부스 이름 업데이트
+        function updateBoothName(index, value) {
+            state.boothNames[index] = value;
+            saveData();
+            // 포커스를 잃지 않도록 렌더링은 호출하지 않고 데이터만 저장
+        }
+
+        // 진행률 업데이트 및 완료 체크
+        function updateProgress() {
+            const completedCount = state.stamps.filter(Boolean).length;
+            const percentage = (completedCount / TOTAL_STAMPS) * 100;
+
+            document.getElementById('progress-count').innerText = completedCount;
+            document.getElementById('progress-bar').style.width = `${percentage}%`;
+
+            const celebrationMsg = document.getElementById('celebration-msg');
+            
+            // 6개 모두 모았을 때 축하 효과
+            if (completedCount === TOTAL_STAMPS) {
+                celebrationMsg.classList.remove('hidden');
+                triggerConfetti();
+            } else {
+                celebrationMsg.classList.add('hidden');
+            }
+        }
+
+        // 축하 폭죽 효과 (Canvas Confetti)
+        function triggerConfetti() {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                var particleCount = 50 * (timeLeft / duration);
+                // 양쪽에서 폭죽 터뜨리기
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        // 초기화 기능
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            if (confirm("학번/이름을 포함한 모든 스탬프 기록이 지워집니다. 정말 초기화하시겠습니까?")) {
+                state = {
+                    userInfo: { id: '', name: '' },
+                    stamps: Array(TOTAL_STAMPS).fill(false),
+                    boothNames: Array(TOTAL_STAMPS).fill(""),
+                    stampData: Array(TOTAL_STAMPS).fill(null)
+                };
+                saveData();
+                
+                // 인트로 화면으로 복귀
+                document.getElementById('student-id').value = '';
+                document.getElementById('student-name').value = '';
+                
+                const introScreen = document.getElementById('intro-screen');
+                introScreen.classList.remove('hidden', 'fade-out');
+                document.getElementById('app-container').classList.add('hidden');
+                
+                document.getElementById('celebration-msg').classList.add('hidden');
+            }
+        });
+
+
+        // ==========================================
+        // 5. 다크모드 테마 관리
+        // ==========================================
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const darkIcon = document.getElementById('theme-toggle-dark-icon');
+        const lightIcon = document.getElementById('theme-toggle-light-icon');
+
+        function initTheme() {
+            // 로컬 스토리지 또는 OS 설정에 따른 테마 적용
+            if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                lightIcon.classList.remove('hidden');
+            } else {
+                document.documentElement.classList.remove('dark');
+                darkIcon.classList.remove('hidden');
+            }
+        }
+
+        themeToggleBtn.addEventListener('click', function() {
+            // 아이콘 토글
+            darkIcon.classList.toggle('hidden');
+            lightIcon.classList.toggle('hidden');
+
+            // 테마 토글 및 저장
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('color-theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('color-theme', 'dark');
+            }
+        });
+
+        // 앱 시작
+        window.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
